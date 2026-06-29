@@ -1,6 +1,6 @@
 <div class="h-full flex flex-col">
     {{-- Content Area --}}
-    <div class="flex-1 overflow-y-auto px-4 py-6">
+    <div class="flex-1 overflow-y-auto px-4 pt-24 lg:pt-6 pb-6">
         @if($generating)
             {{-- Loading State --}}
             <div class="max-w-3xl mx-auto animate-fade-in">
@@ -70,7 +70,7 @@
                                 class="w-full"
                             />
                         </div>
-                        <div class="mt-3 flex items-center space-x-2">
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
                             <a
                                 href="{{ asset('storage/' . $generatedImage) }}"
                                 download
@@ -97,13 +97,13 @@
         @else
             {{-- Empty State --}}
             <div class="max-w-2xl mx-auto text-center py-12">
-                <div class="w-16 h-16 rounded-full mx-auto mb-6 flex items-center justify-center" style="background: linear-gradient(135deg, #EA4335, #FBBC05);">
-                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full mx-auto mb-6 flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #EA4335, #FBBC05);">
+                    <svg class="w-8 h-8 sm:w-10 sm:h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                     </svg>
                 </div>
-                <h1 class="text-3xl font-medium text-gray-800 mb-2">Edit an image</h1>
-                <p class="text-gray-600 mb-8">Upload an image and describe how you want to transform it</p>
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-400 mb-3 font-heading tracking-tight text-center">Edit an image</h1>
+                <p class="text-gray-600 mb-8 sm:mb-10 text-base sm:text-lg text-center">Upload an image and describe how you want to transform it</p>
 
                 {{-- Suggestion Chips --}}
                 <div class="flex flex-wrap justify-center gap-2">

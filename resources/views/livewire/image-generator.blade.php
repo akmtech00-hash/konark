@@ -1,6 +1,6 @@
 <div class="h-full flex flex-col relative">
     {{-- Content Area --}}
-    <div class="flex-1 overflow-y-auto px-4 py-6 pb-32">
+    <div class="flex-1 overflow-y-auto px-4 pt-24 lg:pt-6 pb-32">
         @if($generating)
             {{-- Loading State --}}
             <div class="max-w-3xl mx-auto animate-fade-in">
@@ -62,7 +62,7 @@
                                     />
                                     
                                     {{-- Overlay actions on hover --}}
-                                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center space-x-4">
+                                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col sm:flex-row items-center justify-center space-y-3 sm:space-y-0 sm:space-x-4">
                                         <a
                                             href="{{ asset('storage/' . $generatedImage) }}"
                                             download
@@ -93,11 +93,11 @@
         @else
             {{-- Empty State --}}
             <div class="h-full flex flex-col items-center justify-center px-4 -mt-10">
-                <div class="w-20 h-20 mb-8 rounded-2xl bg-blue-50 p-4 border border-gray-200 shadow-[0_0_30px_rgba(99,102,241,0.2)]">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 mb-6 sm:mb-8 rounded-2xl bg-blue-50 p-3 sm:p-4 border border-gray-200 shadow-[0_0_30px_rgba(99,102,241,0.2)]">
                     <img src="{{ asset('images/konark-logo.svg') }}" alt="Konark" class="w-full h-full brightness-0 invert opacity-90">
                 </div>
-                <h1 class="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-400 mb-3 font-heading tracking-tight">Create with Konark</h1>
-                <p class="text-gray-600 mb-10 text-lg">What would you like to imagine today?</p>
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-400 mb-3 font-heading tracking-tight text-center">Create with Konark</h1>
+                <p class="text-gray-600 mb-8 sm:mb-10 text-base sm:text-lg text-center">What would you like to imagine today?</p>
 
                 {{-- Suggestion Chips --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl w-full px-4">

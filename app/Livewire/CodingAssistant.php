@@ -4,9 +4,13 @@ namespace App\Livewire;
 
 use App\Services\NemotronService;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class CodingAssistant extends Component
 {
+    use WithFileUploads;
+
+    public $attachments = [];
     public string $message = '';
     public string $mode = 'code';
     public string $language = '';
@@ -130,10 +134,21 @@ class CodingAssistant extends Component
         }
 
         $this->validate([
-            'message' => 'required|string|min:1|max:4000',
+            'message' => 'required_without:attachments|string|max:4000',
+            'attachments.*' => 'nullable|file|mimes:png,jpg,jpeg,txt,pdf,docx,csv|max:51200',
         ]);
 
+        $extractedText = '';
+        $images = [];
+
+        if (!empty($this->attachments)) {
+            list($extractedText, $images) = $this->processAttachments();
+        }
+
         $userMessage = $this->message;
+        if ($extractedText) {
+            $userMessage .= "\n\n" . $extractedText;
+        }
 
         if (!$this->sessionId) {
             $title = mb_substr($userMessage, 0, 50) . (mb_strlen($userMessage) > 50 ? '...' : '');
@@ -164,6 +179,7 @@ class CodingAssistant extends Component
             'language' => $this->language,
         ];
         $this->message = '';
+        $this->attachments = [];
         $this->loading = true;
         $this->error = null;
         $this->startTime = microtime(true);
@@ -174,6 +190,7 @@ class CodingAssistant extends Component
         // Dispatch event to start streaming from JavaScript
         $this->dispatch('startStream', [
             'message' => $userMessage,
+            'images' => $images,
             'mode' => $this->mode,
             'history' => array_map(fn($msg) => [
                 'role' => $msg['role'],
@@ -261,6 +278,7 @@ class CodingAssistant extends Component
         $userMessage = $this->messages[$editingIndex]['content'];
         $this->dispatch('startStream', [
             'message' => $userMessage,
+            'images' => [],
             'mode' => $this->mode,
             'history' => array_map(fn($msg) => [
                 'role' => $msg['role'],
@@ -449,6 +467,74 @@ class CodingAssistant extends Component
             'plan' => 'Creating technical plan...',
             default => 'Processing...',
         };
+    }
+
+    public function removeAttachment($index): void
+    {
+        if (isset($this->attachments[$index])) {
+            unset($this->attachments[$index]);
+            $this->attachments = array_values($this->attachments);
+        }
+    }
+
+    private function processAttachments(): array
+    {
+        $extractedText = '';
+        $images = [];
+
+        foreach ($this->attachments as $file) {
+            $extension = strtolower($file->getClientOriginalExtension());
+            $path = $file->getRealPath();
+            $filename = $file->getClientOriginalName();
+
+            if (in_array($extension, ['png', 'jpg', 'jpeg'])) {
+                $mime = $file->getMimeType();
+                $base64 = base64_encode(file_get_contents($path));
+                $images[] = [
+                    'type' => 'image_url',
+                    'image_url' => [
+                        'url' => "data:{$mime};base64,{$base64}"
+                    ]
+                ];
+            } else {
+                $text = '';
+                try {
+                    if ($extension === 'pdf') {
+                        $parser = new \Smalot\PdfParser\Parser();
+                        $pdf = $parser->parseFile($path);
+                        $text = $pdf->getText();
+                    } elseif ($extension === 'docx') {
+                        $phpWord = \PhpOffice\PhpWord\IOFactory::load($path, 'Word2007');
+                        foreach ($phpWord->getSections() as $section) {
+                            foreach ($section->getElements() as $element) {
+                                if (method_exists($element, 'getText')) {
+                                    $text .= $element->getText() . "\n";
+                                } elseif ($element instanceof \PhpOffice\PhpWord\Element\TextRun) {
+                                    foreach ($element->getElements() as $textElement) {
+                                        if (method_exists($textElement, 'getText')) {
+                                            $text .= $textElement->getText();
+                                        }
+                                    }
+                                    $text .= "\n";
+                                }
+                            }
+                        }
+                    } elseif (in_array($extension, ['txt', 'csv'])) {
+                        $text = file_get_contents($path);
+                    }
+                    
+                    if (mb_strlen($text) > 30000) {
+                        $text = mb_substr($text, 0, 30000) . "\n...[TRUNCATED DUE TO LENGTH]...";
+                    }
+
+                    $extractedText .= "\n\n--- Attached File: {$filename} ---\n{$text}\n---------------------------\n";
+                } catch (\Exception $e) {
+                    \Log::error("Failed to parse attachment {$filename}: " . $e->getMessage());
+                }
+            }
+        }
+
+        return [$extractedText, $images];
     }
 
     public function render()

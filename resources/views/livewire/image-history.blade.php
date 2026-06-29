@@ -1,9 +1,9 @@
 <div class="h-full overflow-y-auto">
-    <div class="max-w-5xl mx-auto px-4 py-8">
+    <div class="max-w-5xl mx-auto px-4 pt-24 lg:pt-8 pb-8">
         {{-- Header --}}
         <div class="flex items-center justify-between mb-8">
             <div>
-                <h1 class="text-2xl font-medium text-gray-800">Your creations</h1>
+                <h1 class="text-2xl sm:text-3xl font-bold text-gray-800">Your creations</h1>
                 <p class="text-sm text-gray-600 mt-1">{{ count($this->images) }} images generated</p>
             </div>
             @if(count($this->images) > 0)
@@ -18,7 +18,7 @@
         </div>
 
         @if(count($this->images) > 0)
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4 sm:gap-6">
                 @foreach($this->images as $image)
                     <div class="group relative card-hover bg-white rounded-2xl overflow-hidden border border-gray-100">
                         <div class="aspect-square overflow-hidden">

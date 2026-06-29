@@ -78,14 +78,14 @@
                                     <a href="#" class="text-xs font-medium text-indigo-600 hover:text-indigo-500">Forgot password?</a>
                                 @endif
                             </div>
-                            <input id="password" wire:model="password" type="password" required class="block w-full px-3 py-2 bg-white border border-gray-300 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 sm:text-sm shadow-sm placeholder-gray-400">
+                            <input id="password" wire:model="password" type="password" required autocomplete="{{ $mode === 'login' ? 'current-password' : 'new-password' }}" class="block w-full px-3 py-2 bg-white border border-gray-300 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 sm:text-sm shadow-sm placeholder-gray-400">
                             @error('password') <span class="text-sm text-red-500 mt-1 block">{{ $message }}</span> @enderror
                         </div>
 
                         @if($mode === 'register')
                             <div>
                                 <label for="password_confirmation" class="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
-                                <input id="password_confirmation" wire:model="password_confirmation" type="password" required class="block w-full px-3 py-2 bg-white border border-gray-300 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 sm:text-sm shadow-sm placeholder-gray-400">
+                                <input id="password_confirmation" wire:model="password_confirmation" type="password" required autocomplete="new-password" class="block w-full px-3 py-2 bg-white border border-gray-300 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 sm:text-sm shadow-sm placeholder-gray-400">
                             </div>
                         @endif
 

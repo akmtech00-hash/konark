@@ -19,6 +19,7 @@ class ChatStreamController extends Controller
         $language = (string) ($request->input('language') ?? '');
         $model = (string) ($request->input('model') ?? config('services.nemotron.default_model'));
         $showThinking = (bool) ($request->input('showThinking') ?? true);
+        $images = $request->input('images') ?? [];
 
         $modelConfig = config('services.nemotron.models.' . $model);
         if (!$modelConfig) {
@@ -28,10 +29,18 @@ class ChatStreamController extends Controller
 
         $systemPrompt = $service->getSystemPrompt($mode, $language);
 
+        $userContent = $message;
+        if (!empty($images)) {
+            $userContent = [['type' => 'text', 'text' => $message]];
+            foreach ($images as $img) {
+                $userContent[] = $img;
+            }
+        }
+
         $messages = array_merge(
             [['role' => 'system', 'content' => $systemPrompt]],
             $history,
-            [['role' => 'user', 'content' => $message]]
+            [['role' => 'user', 'content' => $userContent]]
         );
 
         $payload = [

@@ -1,11 +1,11 @@
-<div class="min-h-screen flex items-center justify-center bg-slate-50 relative overflow-hidden">
+<div class="min-h-screen flex items-center justify-center bg-slate-50 relative overflow-hidden p-4 sm:p-8">
     <!-- Premium background elements -->
     <div class="absolute -top-40 -right-40 w-96 h-96 bg-gradient-to-br from-indigo-500/30 to-purple-500/30 rounded-full blur-3xl opacity-50 animate-pulse"></div>
     <div class="absolute top-1/2 -left-20 w-72 h-72 bg-gradient-to-tr from-blue-500/30 to-teal-400/30 rounded-full blur-3xl opacity-50"></div>
 
-    <div class="w-full max-w-5xl mx-4 sm:mx-8 bg-white/80 backdrop-blur-xl rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white overflow-hidden flex relative z-10">
+    <div class="w-full max-w-5xl bg-white/80 backdrop-blur-xl rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white overflow-hidden flex relative z-10 my-8 sm:my-0">
         <!-- Left Side: Form -->
-        <div class="w-full lg:w-1/2 p-8 sm:p-12 lg:p-16 flex flex-col justify-center relative">
+        <div class="w-full lg:w-1/2 p-6 sm:p-10 lg:p-16 flex flex-col justify-center relative">
             <div class="max-w-md w-full mx-auto space-y-8">
                 <div>
                     <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-600 via-blue-600 to-purple-600 shadow-xl shadow-indigo-500/20 flex items-center justify-center transform transition-all duration-300 hover:scale-105 hover:rotate-3">
