@@ -219,6 +219,11 @@ class CodingAssistant extends Component
     public function openDirectoryBrowser()
     {
         try {
+            if (!function_exists('shell_exec')) {
+                $this->addError('newProjectPath', 'Local folder picking is not supported in this environment (shell_exec is disabled). Please enter the path manually.');
+                return;
+            }
+            
             // Trigger the native Mac folder picker and get the absolute path
             // The 2>/dev/null suppresses output if the user clicks "Cancel"
             $path = \shell_exec("osascript -e 'POSIX path of (choose folder)' 2>/dev/null");
