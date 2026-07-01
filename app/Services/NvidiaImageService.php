@@ -8,8 +8,8 @@ use Illuminate\Support\Str;
 
 class NvidiaImageService
 {
-    private string $imageApiKey;
-    private string $editApiKey;
+    private ?string $imageApiKey;
+    private ?string $editApiKey;
 
     public function __construct()
     {

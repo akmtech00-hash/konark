@@ -221,7 +221,7 @@ class CodingAssistant extends Component
         try {
             // Trigger the native Mac folder picker and get the absolute path
             // The 2>/dev/null suppresses output if the user clicks "Cancel"
-            $path = shell_exec("osascript -e 'POSIX path of (choose folder)' 2>/dev/null");
+            $path = \shell_exec("osascript -e 'POSIX path of (choose folder)' 2>/dev/null");
             
             if ($path) {
                 // Remove the trailing newline and assign to the input field
