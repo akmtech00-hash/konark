@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Services\NemotronService;
+use App\Services\ProjectContextService;
+use App\Models\Project;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Support\Facades\Log;
 
 class ChatStreamController extends Controller
 {
-    public function stream(Request $request, NemotronService $service): StreamedResponse
+    public function stream(Request $request, NemotronService $service, ProjectContextService $projectContextService): StreamedResponse
     {
         Log::info('Stream endpoint hit', $request->all());
 
@@ -20,6 +22,7 @@ class ChatStreamController extends Controller
         $model = (string) ($request->input('model') ?? config('services.nemotron.default_model'));
         $showThinking = (bool) ($request->input('showThinking') ?? true);
         $images = $request->input('images') ?? [];
+        $projectId = $request->input('project_id');
 
         $modelConfig = config('services.nemotron.models.' . $model);
         if (!$modelConfig) {
@@ -28,6 +31,16 @@ class ChatStreamController extends Controller
         }
 
         $systemPrompt = $service->getSystemPrompt($mode, $language);
+
+        if ($projectId) {
+            $project = Project::find($projectId);
+            if ($project) {
+                $context = $projectContextService->getContext($project, $message);
+                if (!empty($context)) {
+                    $systemPrompt .= "\n\n=== PROJECT CONTEXT ===\n" . $context . "\n========================\nUse the above project context to answer the user's request accurately.";
+                }
+            }
+        }
 
         $userContent = $message;
         if (!empty($images)) {

@@ -11,29 +11,31 @@ Route::get('/', function () {
 })->name('generate');
 
 Route::middleware('guest')->group(function () {
-    Route::get('/login', function() { return redirect('/code'); })->name('login');
-    Route::get('/register', function() { return redirect('/code'); })->name('register');
+    Route::get('/login', Login::class)->name('login');
+    Route::get('/register', Register::class)->name('register');
 });
 
-Route::post('/logout', function () {
-    Auth::logout();
-    session()->invalidate();
-    session()->regenerateToken();
-    return redirect()->route('code');
-})->name('logout');
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', function () {
+        Auth::logout();
+        session()->invalidate();
+        session()->regenerateToken();
+        return redirect()->route('login');
+    })->name('logout');
 
-Route::get('/edit', function () {
-    return view('edit');
-})->name('edit');
+    Route::get('/edit', function () {
+        return view('edit');
+    })->name('edit');
 
-Route::get('/history', function () {
-    return view('history');
-})->name('history');
+    Route::get('/history', function () {
+        return view('history');
+    })->name('history');
 
-Route::get('/code', function () {
-    return view('code');
-})->name('code');
+    Route::get('/code', function () {
+        return view('code');
+    })->name('code');
 
-Route::post('/api/chat/stream', [ChatStreamController::class, 'stream'])
-    ->name('api.chat.stream')
-    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+    Route::post('/api/chat/stream', [ChatStreamController::class, 'stream'])
+        ->name('api.chat.stream')
+        ->middleware('throttle:30,1');
+});

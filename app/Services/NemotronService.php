@@ -211,6 +211,8 @@ class NemotronService
             $basePrompt .= " Write all code examples in {$languageName}. When providing code solutions, use {$languageName} syntax and conventions.";
         }
 
+        $basePrompt .= "\n\nCRITICAL INSTRUCTION: If you provide code that should modify or create a file in the user's project, you MUST wrap the exact, complete file content in an XML tag like this:\n<file_edit path=\"relative/path/to/file.php\">\ncode here\n</file_edit>\nDo not use standard markdown code blocks for file edits; ONLY use the <file_edit> tags. This allows the system to automatically apply the changes to the user's local files.";
+
         return $basePrompt;
     }
 }

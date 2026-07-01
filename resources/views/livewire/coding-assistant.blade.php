@@ -1,4 +1,4 @@
-<div class="h-full flex flex-row w-full bg-white relative" x-data="codingAssistant()">
+<div class="h-full flex flex-row w-full bg-white relative" x-data="codingAssistant()" @applyfile="triggerFileEdit($event.detail.path, $event.detail.content, $event.target.id)">
     
     {{-- Mobile Header (Only visible on small/medium screens) --}}
     <div class="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white/90 backdrop-blur-xl border-b border-gray-200 z-30 flex items-center justify-between px-4 shadow-sm">
@@ -83,6 +83,24 @@
                     <span>History</span>
                 </a>
             </nav>
+
+            {{-- Project Workspace --}}
+            <div class="p-3 border-b border-gray-100">
+                <div class="flex items-center justify-between px-2 mb-2">
+                    <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Workspace</h3>
+                    <button wire:click="$set('showProjectModal', true)" class="text-indigo-500 hover:text-indigo-700">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    </button>
+                </div>
+                <div class="px-2">
+                    <select wire:model.live="projectId" class="w-full text-sm rounded-lg border-gray-200 focus:border-indigo-500 focus:ring-indigo-500 bg-white">
+                        <option value="">No Project Selected</option>
+                        @foreach($this->projects as $project)
+                            <option value="{{ $project->id }}">{{ $project->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
 
             {{-- Chats List --}}
             <div class="p-3">
@@ -488,6 +506,27 @@
 
                     {{-- Textarea --}}
                     <div class="px-4 pt-3 pb-2 relative">
+                        {{-- File Mention Dropdown --}}
+                        <div x-show="showFileMention && filteredFiles.length > 0" 
+                             @click.away="showFileMention = false"
+                             class="absolute left-4 bottom-full mb-2 w-72 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden"
+                             style="display: none; max-height: 250px; overflow-y: auto;">
+                            <div class="px-3 py-2 bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500">
+                                Select a file
+                            </div>
+                            <ul>
+                                <template x-for="file in filteredFiles" :key="file">
+                                    <li>
+                                        <button type="button" 
+                                                @click="insertMention(file)" 
+                                                class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors truncate">
+                                            <span x-text="file"></span>
+                                        </button>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
+                        
                         <textarea
                             wire:model.live.debounce.300ms="message"
                             rows="1"
@@ -495,8 +534,9 @@
                             placeholder="{{ $editingIndex >= 0 ? 'Edit your message...' : 'What can I help you build?' }}"
                             style="min-height: 24px; max-height: 200px;"
                             x-ref="textarea"
-                            x-on:input="autoResize($el)"
+                            x-on:input="handleInput($event)"
                             x-init="autoResize($el)"
+                            @keydown.escape="showFileMention = false"
                         ></textarea>
                     </div>
 
@@ -505,6 +545,18 @@
                     {{-- Bottom Toolbar --}}
                     <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                         <div class="flex flex-wrap items-center gap-1">
+                            {{-- Selected Project Indicator --}}
+                            @if($projectId)
+                                @php
+                                    $selectedProject = collect($this->projects)->firstWhere('id', $projectId);
+                                @endphp
+                                @if($selectedProject)
+                                    <div class="inline-flex items-center space-x-1 px-2.5 py-1 mr-1 rounded-md bg-indigo-50 border border-indigo-100 text-xs font-medium text-indigo-700" title="Selected Workspace Project">
+                                        <svg class="w-3.5 h-3.5 text-indigo-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                                        <span class="truncate max-w-[120px]">{{ $selectedProject->name }}</span>
+                                    </div>
+                                @endif
+                            @endif
                             {{-- Attachment Button --}}
                             <div class="relative">
                                 <input type="file" wire:model.live="attachments" multiple class="hidden" id="file-upload" accept=".png,.jpg,.jpeg,.txt,.pdf,.docx,.csv">
@@ -746,6 +798,58 @@
 </script>
 @endscript
 
+    {{-- Project Modal --}}
+    @if($showProjectModal)
+    <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-sm transition-opacity" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+        {{-- Backdrop click area --}}
+        <div class="absolute inset-0" wire:click="$set('showProjectModal', false)"></div>
+        
+        {{-- Modal Content --}}
+        <div class="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl p-6 overflow-hidden transform transition-all border border-gray-100">
+            <div>
+                <div class="mt-2 text-center sm:mt-3">
+                    <h3 class="text-xl leading-6 font-semibold text-gray-900" id="modal-title">
+                        Add Local Project Workspace
+                    </h3>
+                    <div class="mt-3">
+                        <p class="text-sm text-gray-500 mb-5">
+                            Provide the absolute path to your local project directory. The AI will scan this directory to provide context-aware answers.
+                        </p>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="newProjectName" class="block text-sm font-medium text-gray-700 text-left mb-1">Project Name</label>
+                                <input type="text" wire:model="newProjectName" id="newProjectName" class="block w-full border border-gray-300 rounded-lg shadow-sm py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors" placeholder="e.g. My Awesome Project">
+                                @error('newProjectName') <span class="text-red-500 text-xs block mt-1 text-left">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label for="newProjectPath" class="block text-sm font-medium text-gray-700 text-left mb-1">Absolute Path</label>
+                                <div class="flex">
+                                    <input type="text" wire:model="newProjectPath" id="newProjectPath" class="block w-full border border-gray-300 rounded-l-lg shadow-sm py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors" placeholder="e.g. /Users/name/Projects/my-app">
+                                    <button type="button" wire:click="openDirectoryBrowser" class="inline-flex items-center px-4 py-2 border border-l-0 border-gray-300 rounded-r-lg bg-gray-50 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500">
+                                        Browse...
+                                    </button>
+                                </div>
+                                @error('newProjectPath') <span class="text-red-500 text-xs block mt-1 text-left">{{ $message }}</span> @enderror
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-6 sm:mt-8 sm:flex sm:flex-row-reverse">
+                <button type="button" wire:click="addProject" class="w-full inline-flex justify-center rounded-xl border border-transparent shadow-sm px-5 py-2.5 bg-indigo-600 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:ml-3 sm:w-auto transition-colors">
+                    Add Project
+                </button>
+                <button type="button" wire:click="$set('showProjectModal', false)" class="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-300 shadow-sm px-5 py-2.5 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:w-auto transition-colors">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+    @endif
+
+
+</div>
+
 <script>
 function codingAssistant() {
     return {
@@ -757,7 +861,64 @@ function codingAssistant() {
         streamResponse: '',
         streamActive: false,
         streamThinkingOpen: true,
+        showFileMention: false,
+        mentionQuery: '',
+        cursorPosition: 0,
+        get filteredFiles() {
+            if (!this.showFileMention) return [];
+            const files = this.$wire.projectFiles || [];
+            if (!this.mentionQuery) return files.slice(0, 50);
+            return files.filter(f => f.toLowerCase().includes(this.mentionQuery.toLowerCase())).slice(0, 50);
+        },
+        handleInput(e) {
+            this.autoResize(e.target);
+            const val = e.target.value;
+            const cursorStart = e.target.selectionStart;
+            let isMentioning = false;
+            let query = '';
+            for (let i = cursorStart - 1; i >= 0; i--) {
+                if (val[i] === '@') {
+                    isMentioning = true;
+                    this.cursorPosition = i;
+                    break;
+                }
+                if (/[\s]/.test(val[i])) {
+                    break;
+                }
+                query = val[i] + query;
+            }
+            if (isMentioning) {
+                this.showFileMention = true;
+                this.mentionQuery = query;
+            } else {
+                this.showFileMention = false;
+            }
+        },
+        insertMention(file) {
+            const textarea = this.$refs.textarea;
+            const val = textarea.value;
+            const cursorStart = textarea.selectionStart;
+            const before = val.substring(0, this.cursorPosition);
+            let endOfWord = cursorStart;
+            for (let i = cursorStart; i < val.length; i++) {
+                if (/[\s]/.test(val[i])) break;
+                endOfWord = i + 1;
+            }
+            const after = val.substring(endOfWord);
+            const newText = before + '@' + file + ' ' + after;
+            this.$wire.set('message', newText);
+            this.showFileMention = false;
+            this.mentionQuery = '';
+            this.$nextTick(() => {
+                textarea.focus();
+                const newPos = this.cursorPosition + file.length + 2;
+                textarea.selectionStart = textarea.selectionEnd = newPos;
+                this.autoResize(textarea);
+            });
+        },
         init() {
+            window.activeCodingAssistant = this;
+            // Focus input on load
             this.$nextTick(() => {
                 if (this.$refs.textarea) {
                     this.$refs.textarea.focus();
@@ -790,8 +951,28 @@ function codingAssistant() {
         toggleThinking(index) {
             this.expandedThinking[index] = !this.expandedThinking[index];
         },
+        async triggerFileEdit(path, b64Content, btnId) {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg><span class="font-medium font-sans text-sm">Applying...</span>`;
+            btn.disabled = true;
+            try {
+                // Safely decode the base64 content
+                const content = decodeURIComponent(escape(atob(b64Content)));
+                await this.$wire.applyFileEdit(path, content);
+                btn.innerHTML = `<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span class="font-medium font-sans text-sm">Applied</span>`;
+                btn.classList.replace('bg-indigo-600', 'bg-emerald-600');
+                btn.classList.replace('hover:bg-indigo-500', 'hover:bg-emerald-500');
+            } catch (err) {
+                console.error(err);
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                alert('Failed to apply file edit.');
+            }
+        },
         async handleStream(params) {
-            const { message, images, mode, history, language, model, showThinking } = params;
+            const { message, images, mode, history, language, model, showThinking, project_id } = params;
 
             if (this.streamingAbort) {
                 this.streamingAbort.abort();
@@ -812,7 +993,7 @@ function codingAssistant() {
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content'),
                         'Accept': 'text/event-stream',
                     },
-                    body: JSON.stringify({ message, images, mode, history, language, model, showThinking }),
+                    body: JSON.stringify({ message, images, mode, history, language, model, showThinking, project_id }),
                     signal: this.streamingAbort.signal,
                 });
 
@@ -909,6 +1090,33 @@ function codingAssistant() {
             let formatted = text;
             const codeBlocks = [];
             const tables = [];
+
+            // 0. Extract <file_edit> blocks
+            formatted = formatted.replace(/<file_edit\s+path="([^"]+)">([\s\S]*?)<\/file_edit>/g, (match, path, code) => {
+                const id = 'fileedit-' + Math.random().toString(36).substr(2, 9);
+                const btnId = 'btn-' + Math.random().toString(36).substr(2, 9);
+                const safePath = this.escapeHtml(path);
+                const safeCode = this.escapeHtml(code.trim());
+                // Base64 encode the code to pass safely via HTML attributes
+                const b64Code = btoa(unescape(encodeURIComponent(code.trim())));
+                
+                const html = `<div class="relative my-6 rounded-2xl overflow-hidden border border-indigo-200/60 shadow-xl shadow-indigo-200/40 bg-[#0d1117] group">
+                    <div class="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-indigo-900 to-gray-800 border-b border-indigo-700/60">
+                        <div class="flex items-center space-x-3">
+                            <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            <span class="text-sm text-indigo-100 font-mono font-medium">${safePath}</span>
+                        </div>
+                        <button id="${btnId}" onclick="this.dispatchEvent(new CustomEvent('applyfile', {detail: {path: '${safePath}', content: '${b64Code}'}, bubbles: true}))" class="inline-flex items-center px-4 py-1.5 rounded-lg text-sm bg-indigo-600 text-white hover:bg-indigo-500 transition-all duration-200 shadow-md">
+                            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
+                            <span class="font-medium font-sans">Apply to File</span>
+                        </button>
+                    </div>
+                    <pre class="p-5 overflow-x-auto"><code id="${id}" class="text-[13.5px] text-gray-100 font-mono leading-relaxed block">${safeCode}</code></pre>
+                </div>`;
+                
+                codeBlocks.push(html);
+                return `___CODEBLOCK_${codeBlocks.length - 1}___`;
+            });
 
             // 1. Extract Code blocks
             formatted = formatted.replace(/```(\w+)?\n([\s\S]*?)```/g, (match, lang, code) => {

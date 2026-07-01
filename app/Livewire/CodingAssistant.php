@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Services\NemotronService;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Livewire\Attributes\Computed;
 
 class CodingAssistant extends Component
 {
@@ -19,6 +20,13 @@ class CodingAssistant extends Component
     public bool $loading = false;
     public bool $isEnhancing = false;
     public ?string $error = null;
+    
+    // Project Management
+    public ?int $projectId = null;
+    public string $newProjectName = '';
+    public string $newProjectPath = '';
+    public bool $showProjectModal = false;
+    public array $projectFiles = [];
 
     // Chat History
     public ?int $sessionId = null;
@@ -87,6 +95,7 @@ class CodingAssistant extends Component
 
             if ($chatSession) {
                 $this->sessionId = $chatSession->id;
+                $this->projectId = $chatSession->project_id;
                 $dbMessages = $chatSession->messages()->orderBy('id', 'asc')->get();
                 $this->messages = [];
                 foreach ($dbMessages as $msg) {
@@ -99,7 +108,52 @@ class CodingAssistant extends Component
                         'thinking' => $msg->thinking_content,
                     ];
                 }
+                
+                if ($this->projectId) {
+                    $this->loadProjectFiles();
+                }
             }
+        }
+    }
+
+    public function updatedProjectId($value): void
+    {
+        $this->loadProjectFiles();
+    }
+
+    public function loadProjectFiles(): void
+    {
+        $this->projectFiles = [];
+        if (!$this->projectId) {
+            return;
+        }
+
+        $project = \App\Models\Project::find($this->projectId);
+        if (!$project || $project->type !== 'local' || !is_dir($project->storage_path)) {
+            return;
+        }
+
+        $allowedExtensions = ['php', 'js', 'ts', 'jsx', 'tsx', 'vue', 'py', 'java', 'cs', 'go', 'rs', 'html', 'css', 'json', 'md'];
+        $ignoreDirs = ['vendor', 'node_modules', '.git', 'storage', 'public', 'build', 'dist'];
+
+        try {
+            $finder = new \Symfony\Component\Finder\Finder();
+            $finder->files()
+                ->in($project->storage_path)
+                ->exclude($ignoreDirs)
+                ->ignoreDotFiles(true)
+                ->ignoreVCS(true)
+                ->name(array_map(fn($ext) => '*.' . $ext, $allowedExtensions));
+
+            $files = [];
+            foreach ($finder as $file) {
+                $files[] = $file->getRelativePathname();
+            }
+            // Limit to 5000 for UI performance to prevent huge payloads, but allow enough for typical projects
+            $this->projectFiles = array_slice($files, 0, 5000);
+        } catch (\Exception $e) {
+            // Silently fail if directory is unreadable
+            $this->projectFiles = [];
         }
     }
 
@@ -110,19 +164,110 @@ class CodingAssistant extends Component
         }
     }
 
-    public function getModelsProperty(): array
+    #[Computed]
+    public function models(): array
     {
         return config('services.nemotron.models', []);
     }
 
-    public function getModelConfigProperty(): ?array
+    #[Computed]
+    public function modelConfig(): ?array
     {
         return config('services.nemotron.models.' . $this->selectedModel);
     }
 
-    public function getModelThinkingTypeProperty(): string
+    #[Computed]
+    public function modelThinkingType(): string
     {
         return $this->modelConfig['thinking_type'] ?? 'none';
+    }
+
+    #[Computed]
+    public function projects()
+    {
+        if (auth()->check()) {
+            return \App\Models\Project::where('user_id', auth()->id())->get();
+        }
+        return \App\Models\Project::whereNull('user_id')->get();
+    }
+
+    public function addProject()
+    {
+        $this->validate([
+            'newProjectName' => 'required|string|max:255',
+            'newProjectPath' => 'required|string',
+        ]);
+        
+        if (!is_dir($this->newProjectPath)) {
+            $this->addError('newProjectPath', 'The provided path is not a valid directory.');
+            return;
+        }
+
+        $project = \App\Models\Project::create([
+            'user_id' => auth()->id(),
+            'name' => $this->newProjectName,
+            'storage_path' => $this->newProjectPath,
+            'type' => 'local',
+        ]);
+        
+        $this->projectId = $project->id;
+        $this->showProjectModal = false;
+        $this->newProjectName = '';
+        $this->newProjectPath = '';
+    }
+
+    public function openDirectoryBrowser()
+    {
+        try {
+            // Trigger the native Mac folder picker and get the absolute path
+            // The 2>/dev/null suppresses output if the user clicks "Cancel"
+            $path = shell_exec("osascript -e 'POSIX path of (choose folder)' 2>/dev/null");
+            
+            if ($path) {
+                // Remove the trailing newline and assign to the input field
+                $this->newProjectPath = trim($path);
+            }
+        } catch (\Exception $e) {
+            // User cancelled or not on a Mac, fail silently
+        }
+    }
+
+    public function applyFileEdit($relativePath, $content)
+    {
+        \Log::info("applyFileEdit started", ['relative' => $relativePath, 'project_id' => $this->projectId]);
+
+        if (!$this->projectId) {
+            \Log::error("applyFileEdit: No project selected");
+            $this->dispatch('fileEditError', ['message' => 'No project selected.']);
+            return;
+        }
+
+        $project = \App\Models\Project::find($this->projectId);
+        if (!$project || $project->type !== 'local') {
+            \Log::error("applyFileEdit: Invalid or non-local project", ['project' => $project]);
+            $this->dispatch('fileEditError', ['message' => 'Invalid or non-local project.']);
+            return;
+        }
+
+        // Prevent directory traversal
+        $normalizedRelative = str_replace(['../', '..\\'], '', $relativePath);
+        $absolutePath = rtrim($project->storage_path, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . ltrim($normalizedRelative, DIRECTORY_SEPARATOR);
+        
+        \Log::info("applyFileEdit resolved path", ['absolute' => $absolutePath]);
+
+        try {
+            $dir = dirname($absolutePath);
+            if (!is_dir($dir)) {
+                mkdir($dir, 0777, true);
+            }
+
+            file_put_contents($absolutePath, $content);
+            \Log::info("applyFileEdit success", ['absolute' => $absolutePath]);
+            $this->dispatch('fileEditSuccess', ['path' => $relativePath]);
+        } catch (\Exception $e) {
+            \Log::error("applyFileEdit exception: " . $e->getMessage());
+            $this->dispatch('fileEditError', ['message' => 'Failed to write file: ' . $e->getMessage()]);
+        }
     }
 
     public function send(): void
@@ -156,6 +301,7 @@ class CodingAssistant extends Component
                 'session_token' => $this->sessionToken,
                 'user_id' => auth()->id(),
                 'title' => $title,
+                'project_id' => $this->projectId,
             ]);
             $this->sessionId = $chatSession->id;
             // Add query param to URL to persist session on reload
@@ -199,6 +345,7 @@ class CodingAssistant extends Component
             'language' => $this->language,
             'model' => $this->selectedModel,
             'showThinking' => $this->showThinking,
+            'project_id' => $this->projectId,
         ]);
     }
 
@@ -287,6 +434,7 @@ class CodingAssistant extends Component
             'language' => $this->language,
             'model' => $this->selectedModel,
             'showThinking' => $this->showThinking,
+            'project_id' => $this->projectId,
         ]);
     }
 
