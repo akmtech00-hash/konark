@@ -7,8 +7,8 @@ return [
         'edit_api_key' => env('NVIDIA_EDIT_API_KEY'),
         'image_model' => env('NVIDIA_IMAGE_MODEL', 'qwen/qwen-image'),
         'edit_model' => env('NVIDIA_EDIT_MODEL', 'qwen/qwen-image-edit'),
-        'image_url' => env('NVIDIA_IMAGE_URL', 'https://ai.api.nvidia.com/v1/genai/qwen/qwen-image'),
-        'edit_url' => env('NVIDIA_EDIT_URL', 'https://ai.api.nvidia.com/v1/genai/qwen/qwen-image-edit'),
+        'image_url' => env('NVIDIA_IMAGE_URL', 'https://integrate.api.nvidia.com/v1/images/generations'),
+        'edit_url' => env('NVIDIA_EDIT_URL', 'https://integrate.api.nvidia.com/v1/images/edits'),
     ],
 
     'nemotron' => [

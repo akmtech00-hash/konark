@@ -27,10 +27,10 @@ class NvidiaImageService
         [$width, $height] = explode('x', $size);
 
         $payload = [
+            'model' => config('services.nvidia.image_model'),
             'prompt' => $prompt,
-            'width' => (int) $width,
-            'height' => (int) $height,
-            'steps' => $steps,
+            'size' => $size,
+            'response_format' => 'b64_json',
             'seed' => $seed,
         ];
 
@@ -62,11 +62,11 @@ class NvidiaImageService
         [$width, $height] = explode('x', $size);
 
         $payload = [
+            'model' => config('services.nvidia.edit_model'),
             'prompt' => $prompt,
             'image' => $imageBase64,
-            'width' => (int) $width,
-            'height' => (int) $height,
-            'steps' => $steps,
+            'size' => $size,
+            'response_format' => 'b64_json',
             'seed' => $seed,
         ];
 
