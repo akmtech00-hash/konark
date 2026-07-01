@@ -198,15 +198,34 @@ class CodingAssistant extends Component
             'newProjectPath' => 'required|string',
         ]);
         
-        if (!is_dir($this->newProjectPath)) {
-            $this->addError('newProjectPath', 'The provided path is not a valid directory.');
-            return;
+        $path = $this->newProjectPath;
+        
+        // Expand tilde for Linux/Mac
+        if (str_starts_with($path, '~/')) {
+            $home = getenv('HOME');
+            if (!$home) {
+                // fallback for shared hosting if HOME is not set
+                $home = $_SERVER['HOME'] ?? __DIR__;
+            }
+            $path = $home . '/' . substr($path, 2);
+        }
+        
+        if (!is_dir($path)) {
+            try {
+                if (!mkdir($path, 0755, true) && !is_dir($path)) {
+                    $this->addError('newProjectPath', "Failed to create directory at: $path");
+                    return;
+                }
+            } catch (\Exception $e) {
+                $this->addError('newProjectPath', "Path not found and could not create it on the server: $path. Note: If this app is hosted remotely, provide a server path.");
+                return;
+            }
         }
 
         $project = \App\Models\Project::create([
             'user_id' => auth()->id(),
             'name' => $this->newProjectName,
-            'storage_path' => $this->newProjectPath,
+            'storage_path' => $path,
             'type' => 'local',
         ]);
         
@@ -220,13 +239,18 @@ class CodingAssistant extends Component
     {
         try {
             if (!function_exists('shell_exec')) {
-                $this->addError('newProjectPath', 'Local folder picking is not supported in this environment (shell_exec is disabled). Please enter the path manually.');
+                $this->addError('newProjectPath', 'Local folder picking is not supported (shell_exec is disabled). Please enter the path manually.');
+                return;
+            }
+            
+            if (PHP_OS_FAMILY !== 'Darwin') {
+                $this->addError('newProjectPath', 'The folder browser is only supported when the server is running on macOS. Since this is hosted on ' . PHP_OS_FAMILY . ', please type the absolute server path manually.');
                 return;
             }
             
             // Trigger the native Mac folder picker and get the absolute path
-            // The 2>/dev/null suppresses output if the user clicks "Cancel"
-            $path = \shell_exec("osascript -e 'POSIX path of (choose folder)' 2>/dev/null");
+            // Using SystemUIServer ensures the dialog comes to the front
+            $path = \shell_exec("osascript -e 'tell application \"SystemUIServer\" to activate' -e 'tell application \"SystemUIServer\" to POSIX path of (choose folder)' 2>/dev/null");
             
             if ($path) {
                 // Remove the trailing newline and assign to the input field
