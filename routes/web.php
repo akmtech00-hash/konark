@@ -35,6 +35,10 @@ Route::middleware('auth')->group(function () {
         return view('code');
     })->name('code');
 
+    Route::get('/files', function () {
+        return view('files');
+    })->name('files');
+
     Route::post('/api/chat/stream', [ChatStreamController::class, 'stream'])
         ->name('api.chat.stream')
         ->middleware('throttle:30,1');
