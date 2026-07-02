@@ -482,7 +482,13 @@
 
             {{-- Chat Input Box --}}
             <form wire:submit.prevent="send" class="relative">
-                <div class="relative rounded-2xl transition-all duration-300 bg-white">
+                <div class="relative rounded-2xl transition-all duration-300"
+                     x-data="{ isDropping: false }"
+                     x-on:dragover.prevent="isDropping = true"
+                     x-on:dragleave.prevent="isDropping = false"
+                     x-on:drop.prevent="isDropping = false; if ($event.dataTransfer.files.length > 0) $wire.uploadMultiple('attachments', $event.dataTransfer.files)"
+                     :class="isDropping ? 'bg-indigo-50/50 ring-2 ring-indigo-400 outline-dashed outline-2 outline-indigo-400' : 'bg-white'"
+                >
 
                     {{-- Attachments Preview --}}
                     @if(!empty($attachments))
@@ -819,7 +825,7 @@
                     </h3>
                     <div class="mt-3">
                         <p class="text-sm text-gray-500 mb-5">
-                            Provide the absolute path to your local project directory. The AI will scan this directory to provide context-aware answers.
+                            You can provide an absolute path to a project on this server, upload a ZIP of your code, or leave both blank to create a new empty workspace on the server.
                         </p>
                         <div class="space-y-4">
                             <div>
@@ -828,14 +834,27 @@
                                 @error('newProjectName') <span class="text-red-500 text-xs block mt-1 text-left">{{ $message }}</span> @enderror
                             </div>
                             <div>
-                                <label for="newProjectPath" class="block text-sm font-medium text-gray-700 text-left mb-1">Absolute Path</label>
+                                <label for="newProjectPath" class="block text-sm font-medium text-gray-700 text-left mb-1">Absolute Path (Optional for Server)</label>
                                 <div class="flex">
-                                    <input type="text" wire:model="newProjectPath" id="newProjectPath" class="block w-full border border-gray-300 rounded-l-lg shadow-sm py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors" placeholder="e.g. /Users/name/Projects/my-app">
+                                    <input type="text" wire:model="newProjectPath" id="newProjectPath" class="block w-full border border-gray-300 rounded-l-lg shadow-sm py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm transition-colors" placeholder="e.g. /var/www/my-app or leave blank">
                                     <button type="button" wire:click="openDirectoryBrowser" class="inline-flex items-center px-4 py-2 border border-l-0 border-gray-300 rounded-r-lg bg-gray-50 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500">
                                         Browse...
                                     </button>
                                 </div>
                                 @error('newProjectPath') <span class="text-red-500 text-xs block mt-1 text-left">{{ $message }}</span> @enderror
+                            </div>
+                            
+                            <div class="relative flex items-center py-2">
+                                <div class="flex-grow border-t border-gray-200"></div>
+                                <span class="flex-shrink-0 mx-4 text-gray-400 text-sm">OR</span>
+                                <div class="flex-grow border-t border-gray-200"></div>
+                            </div>
+                            
+                            <div>
+                                <label for="projectZip" class="block text-sm font-medium text-gray-700 text-left mb-1">Upload Project ZIP (Optional)</label>
+                                <input type="file" wire:model="projectZip" id="projectZip" accept=".zip" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                                <div wire:loading wire:target="projectZip" class="text-sm text-indigo-600 mt-1">Uploading...</div>
+                                @error('projectZip') <span class="text-red-500 text-xs block mt-1 text-left">{{ $message }}</span> @enderror
                             </div>
                         </div>
                     </div>

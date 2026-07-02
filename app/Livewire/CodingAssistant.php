@@ -27,6 +27,8 @@ class CodingAssistant extends Component
     public string $newProjectPath = '';
     public bool $showProjectModal = false;
     public array $projectFiles = [];
+    public $projectZip; // For uploading a project zip
+
 
     // Chat History
     public ?int $sessionId = null;
@@ -195,30 +197,50 @@ class CodingAssistant extends Component
     {
         $this->validate([
             'newProjectName' => 'required|string|max:255',
-            'newProjectPath' => 'required|string',
+            'newProjectPath' => 'nullable|string',
+            'projectZip' => 'nullable|file|mimes:zip|max:102400', // max 100MB
         ]);
         
-        $path = $this->newProjectPath;
-        
-        // Expand tilde for Linux/Mac
-        if (str_starts_with($path, '~/')) {
-            $home = getenv('HOME');
-            if (!$home) {
-                // fallback for shared hosting if HOME is not set
-                $home = $_SERVER['HOME'] ?? __DIR__;
+        if (empty($this->newProjectPath) || $this->projectZip) {
+            // Generate a server-side path for the project
+            $path = storage_path('app/projects/' . auth()->id() . '/' . uniqid('proj_'));
+            if (!is_dir($path)) {
+                mkdir($path, 0755, true);
             }
-            $path = $home . '/' . substr($path, 2);
-        }
-        
-        if (!is_dir($path)) {
-            try {
-                if (!mkdir($path, 0755, true) && !is_dir($path)) {
-                    $this->addError('newProjectPath', "Failed to create directory at: $path");
+            
+            if ($this->projectZip) {
+                $zip = new \ZipArchive;
+                if ($zip->open($this->projectZip->getRealPath()) === true) {
+                    $zip->extractTo($path);
+                    $zip->close();
+                } else {
+                    $this->addError('projectZip', 'Failed to extract the ZIP file.');
                     return;
                 }
-            } catch (\Exception $e) {
-                $this->addError('newProjectPath', "Path not found and could not create it on the server: $path. Note: If this app is hosted remotely, provide a server path.");
-                return;
+            }
+        } else {
+            $path = $this->newProjectPath;
+            
+            // Expand tilde for Linux/Mac
+            if (str_starts_with($path, '~/')) {
+                $home = getenv('HOME');
+                if (!$home) {
+                    // fallback for shared hosting if HOME is not set
+                    $home = $_SERVER['HOME'] ?? __DIR__;
+                }
+                $path = $home . '/' . substr($path, 2);
+            }
+            
+            if (!is_dir($path)) {
+                try {
+                    if (!mkdir($path, 0755, true) && !is_dir($path)) {
+                        $this->addError('newProjectPath', "Failed to create directory at: $path");
+                        return;
+                    }
+                } catch (\Exception $e) {
+                    $this->addError('newProjectPath', "Path not found and could not create it on the server: $path. Note: If this app is hosted remotely, provide a server path.");
+                    return;
+                }
             }
         }
 
@@ -233,6 +255,7 @@ class CodingAssistant extends Component
         $this->showProjectModal = false;
         $this->newProjectName = '';
         $this->newProjectPath = '';
+        $this->projectZip = null;
     }
 
     public function openDirectoryBrowser()
