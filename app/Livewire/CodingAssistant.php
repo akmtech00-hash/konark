@@ -331,7 +331,7 @@ class CodingAssistant extends Component
         }
 
         $this->validate([
-            'message' => 'required_without:attachments|string|max:4000',
+            'message' => 'required_without:attachments|nullable|string|max:4000',
             'attachments.*' => 'nullable|file|mimes:png,jpg,jpeg,txt,pdf,docx,csv|max:51200',
         ]);
 
@@ -342,7 +342,7 @@ class CodingAssistant extends Component
             list($extractedText, $images) = $this->processAttachments();
         }
 
-        $userMessage = $this->message;
+        $userMessage = $this->message ?? '';
         if ($extractedText) {
             $userMessage .= "\n\n" . $extractedText;
         }

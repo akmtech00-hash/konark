@@ -1,6 +1,8 @@
 import os
 import re
 
+import utils.transport
+import utils.session
 files_to_update = [
     'resources/views/livewire/coding-assistant.blade.php',
     'resources/views/livewire/image-editor.blade.php',
